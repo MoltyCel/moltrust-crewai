@@ -1,6 +1,7 @@
 """Direct HTTP client for the MolTrust trust-score API.
 
-The guardrail depends only on ``get_trust_score(did) -> Optional[float]``, which
+The guardrail depends only on ``get_trust_score(did) -> Optional[float]``, the
+check tool on ``lookup(did) -> TrustAnswer``. Both use the same request, which
 reads the agent's **0-100 behavioral trust score** from
 ``GET /skill/trust-score/{did}``. Scores are recomputable — the on-chain
 solvency component is independently verifiable at ``/credits/solvency/{did}``.
@@ -13,6 +14,7 @@ API key (rate-limited); **Tier 2** sends an ``X-API-Key`` header when an
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import quote
 
@@ -25,6 +27,14 @@ DEFAULT_BASE_URL = "https://api.moltrust.ch"
 
 # 4xx answers about the caller or the moment. Every other 4xx is about the DID.
 _NOT_ABOUT_THE_DID = {401, 403, 407, 408, 425, 429}
+
+
+@dataclass(frozen=True)
+class TrustAnswer:
+    """What the registry says about one DID."""
+
+    score: Optional[float]  # 0-100, None if withheld or not computed yet
+    revoked: bool
 
 
 class TrustClient:
@@ -56,6 +66,13 @@ class TrustClient:
         ``trust_score == null`` (a registered agent with no score yet) — the
         caller decides fail-open vs fail-closed.
 
+        Raises the same errors as :meth:`lookup`.
+        """
+        return self.lookup(did).score
+
+    def lookup(self, did: str) -> TrustAnswer:
+        """Return the agent's trust score and whether its DID was revoked.
+
         Raises:
             AgentNotRegistered: the registry does not know the DID or refuses it
                 (404, 400 and other 4xx), or answers for a different DID.
@@ -85,6 +102,7 @@ class TrustClient:
         if data.get("did") != did:
             raise AgentNotRegistered(did)  # a score counts only for the DID it names
 
+        revoked = bool(data.get("revoked")) or data.get("grade") == "REVOKED"
         if data.get("withheld") or data.get("trust_score") is None:
-            return None  # registered, but no score available yet
-        return float(data["trust_score"])
+            return TrustAnswer(None, revoked)  # registered, but no score available yet
+        return TrustAnswer(float(data["trust_score"]), revoked)

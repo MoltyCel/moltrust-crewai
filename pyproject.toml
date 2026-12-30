@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "moltrust-crewai"
-version = "0.2.0"
+version = "0.3.0"
 description = "CrewAI guardrail that blocks tool calls involving AI agents with a low or missing trust score"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -33,4 +33,8 @@ Repository = "https://github.com/MoltyCel/moltrust-crewai"
 Issues = "https://github.com/MoltyCel/moltrust-crewai/issues"
 
 [tool.hatch.build.targets.wheel]
-packages = ["moltrust_crewai"]
+packages = ["src/moltrust_crewai"]
+
+# "crewai tool publish" reads the tools exported under src/.
+[tool.crewai]
+type = "tool"

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0
+
+### Added
+
+- `MolTrustCheckTool`, a CrewAI tool with which an agent checks another agent. It
+  takes the full DID and answers with the trust score, the revocation and a
+  recommendation. A missing or withheld score, an outage and an incomplete or
+  altered DID never lead to a positive recommendation.
+
+### Changed
+
+- The source moved to `src/moltrust_crewai`. Imports stay the same, and so does
+  `MolTrustGuardrail`. `import moltrust_crewai` now imports CrewAI as well.
+
 ## 0.2.0
 
 ### Changed — behaviour, not API (read before upgrading)
