@@ -33,6 +33,11 @@ def test_version_is_the_same_everywhere():
     assert moltrust_crewai.__version__ == declared == importlib.metadata.version("moltrust-crewai")
 
 
+def test_the_wheel_carries_the_license():
+    text = (pathlib.Path(__file__).parent.parent / "LICENSE").read_text()
+    assert (pathlib.Path(moltrust_crewai.__file__).parent / "LICENSE").read_text() == text
+
+
 def test_a_score_for_another_did_is_not_used():
     with _answer(payload={"did": OTHER, "trust_score": 90, "withheld": False}):
         with pytest.raises(AgentNotRegistered):
