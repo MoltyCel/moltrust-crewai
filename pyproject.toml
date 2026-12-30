@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "moltrust-crewai"
 version = "0.2.0"
-description = "MolTrust trust verification middleware for CrewAI"
+description = "CrewAI guardrail that blocks tool calls involving AI agents with a low or missing trust score"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 license-files = []
 authors = [{ name = "Lars Kersten Kroehl", email = "kersten.kroehl@cryptokri.ch" }]
-keywords = ["crewai", "moltrust", "agent", "trust", "guardrail", "middleware", "ai-agents"]
+keywords = ["crewai", "guardrail", "middleware", "ai-agents", "agent", "agent-verification", "agent-identity", "agent-trust", "trust-score", "did", "trust", "moltrust"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
