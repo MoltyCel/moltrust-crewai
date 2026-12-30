@@ -12,6 +12,7 @@ import tarfile
 import crewai_cli.command
 import httpx
 from click.testing import CliRunner
+from crewai.tools import BaseTool
 from crewai_cli.cli import tool_publish
 from crewai_cli.plus_api import PlusAPI
 from crewai_cli.tools.main import ToolCommand
@@ -49,7 +50,9 @@ def test_the_catalog_gets_one_tool_and_the_published_source(monkeypatch):
     assert tool["humanized_name"] == "Check agent trust"
     assert "MolTrust registry" in tool["description"]
     assert list(tool["run_params_schema"]["properties"]) == ["agent_did"]
-    assert list(tool["init_params_schema"]["properties"]) == ["min_score"]
+    # CrewAI lists its own BaseTool settings here too.
+    settings = set(tool["init_params_schema"]["properties"]) - set(BaseTool.model_fields) - {"tool_type"}
+    assert settings == {"min_score"}
     assert [(e["name"], e["required"]) for e in tool["env_vars"]] == [("MOLTRUST_API_KEY", False)]
 
     archive = tarfile.open(fileobj=io.BytesIO(base64.b64decode(payload["encoded_file"].split(",", 1)[1])))
