@@ -67,6 +67,9 @@ MolTrustGuardrail(
     },
     did_key="did",         # or read the DID from tool_input["did"]
     pass_without_did=True,  # allow calls with no resolvable DID
+    fail_open=False,        # True: allow calls when the lookup fails
+    cache_ttl=60,           # seconds a score is reused without a new lookup
+    cache_stale_grace=300,  # seconds a score may still decide in an outage
 )
 ```
 
@@ -94,7 +97,7 @@ identity). MolTrust verifies **behavioral trust** — *is this agent trustworthy
 based on verifiable history*. They are **complementary, not competing**: use AGT
 to bound authority, use MolTrust to decide who has earned it.
 
-## Honest limitations (0.1.0)
+## Honest limitations
 
 - CrewAI agents have no MolTrust DID by default — you map them explicitly via
   `agent_did_map`, or carry a `did` in the tool input. There is no magic
@@ -105,8 +108,12 @@ to bound authority, use MolTrust to decide who has earned it.
 - A **withheld** score (registered agent with too few endorsements → API
   returns `trust_score: null, withheld: true`) is treated like an unregistered
   agent: fail-closed in `block`, fail-open in `warn`/`log`.
-- On a registry/transport error the guardrail **fails open** (allows the call,
-  logs a warning) so a MolTrust hiccup never breaks your crew.
+- If the registry cannot be reached, a score up to `cache_stale_grace` seconds
+  old still decides. Without one, `action="block"` **blocks the call** and
+  `raise` raises `TrustCheckFailed`; `warn` and `log` report it and let it
+  through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
+  allows calls during an outage.
+  A DID that the registry does not know or refuses stays blocked.
 - `before_llm_call` is a no-op placeholder (a hook point for injecting trust
   context into prompts); extend it as needed.
 

@@ -72,6 +72,10 @@ class MolTrustGuardrail:
         did_key: Key to look up a DID inside ``tool_input`` (default ``"did"``).
         pass_without_did: If True (default), calls with no resolvable DID are
             allowed through; if False, they are treated as failing the check.
+        fail_open: If True, a failed lookup allows the call. Default False, or
+            the ``MOLTRUST_FAIL_OPEN`` env var.
+        cache_ttl: Seconds a score is reused without a new lookup.
+        cache_stale_grace: Seconds a score may still decide when the lookup fails.
     """
 
     def __init__(
@@ -161,9 +165,7 @@ class MolTrustGuardrail:
                     "MolTrust: lookup failed for %s (%s); allowing (fail_open)", did, exc
                 )
                 return None
-            logger.warning(
-                "MolTrust: lookup failed for %s (%s); blocking (fail_closed)", did, exc
-            )
+            logger.warning("MolTrust: lookup failed for %s (%s)", did, exc)
             return self._deny(did, None, context)
 
         self._cache.put(did, score)
@@ -193,7 +195,7 @@ class MolTrustGuardrail:
 
     def _deny(self, did: Optional[str], score: Optional[float], context: Any) -> Optional[bool]:
         tool = getattr(context, "tool_name", "?")
-        reason = "unregistered" if score is None else f"score {score} < {self.min_score}"
+        reason = "no usable score" if score is None else f"score {score} < {self.min_score}"
         if self.action == "block":
             logger.warning("MolTrust BLOCK tool=%s did=%s (%s)", tool, did, reason)
             return False
