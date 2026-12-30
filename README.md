@@ -1,33 +1,23 @@
-# moltrust-crewai
+# moltrust-crewai: keep your crew away from untrusted agents
 
-**Add trust verification to CrewAI in one line.**
-
-`moltrust-crewai` checks the calling agent's **MolTrust trust score** before
-every tool call in a [CrewAI](https://github.com/crewAIInc/crewAI) crew. Agents
-below your minimum score are blocked (or warned/logged). It hooks into CrewAI's
-native hook system — no changes to your agents or tasks.
-
-## Install
+Install one guardrail and a CrewAI tool call is skipped when the agent behind it has a trust score that is too low or unknown.
 
 ```bash
 pip install moltrust-crewai
 ```
 
-## Usage (one line)
-
 ```python
+from types import SimpleNamespace
 from moltrust_crewai import MolTrustGuardrail
 
-# register the guardrail globally, then run your crew as usual
-MolTrustGuardrail(min_score=60).install()
+guard = MolTrustGuardrail(min_score=60)
 
-from crewai import Crew
-crew = Crew(agents=[...], tasks=[...])
-crew.kickoff()
+# CrewAI makes this call for you; here it is made by hand so you see the block.
+call = SimpleNamespace(tool_name="ask_agent", tool_input={"did": "did:moltrust:0000000000000000"}, agent=None)
+print("tool allowed:", guard.before_tool_call(call) is not False)
 ```
 
-That's it — the guardrail fires automatically on every tool call via
-`crewai.hooks`. No API key required to get started (see tiers below).
+In your crew: `MolTrustGuardrail(min_score=60).install()` before `crew.kickoff()`. Calls with no DID pass (`pass_without_did=False` blocks them). From 0.2.0 on, a call is also blocked when the registry cannot be reached.
 
 ## Usage Tiers
 
