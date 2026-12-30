@@ -1,28 +1,31 @@
 # Changelog
 
-## 0.2.0 — 2026-08-31
+## 0.2.0
 
 ### Changed — behaviour, not API (read before upgrading)
 
 **A failed trust lookup now denies instead of allowing.**
 
-Until 0.1.x, a registry or transport error returned `lookup_error_failopen` and
-let the call through. A gate that opens when the registry is unreachable does
-not gate anything, so the default is now to deny with
-`lookup_error_failclosed`.
+Until 0.1.x, a registry or transport error let the call through. A gate that
+opens when the registry is unreachable does not gate anything, so the default is
+now to deny.
 
-Nothing in the signature changed and no call site has to be touched. What
-changes is what happens during an outage: previously every agent passed, now
-every agent is refused unless one of the two release valves applies.
+No call site has to be touched. `action="warn"` and `"log"` still let every call
+through. What changes is what happens during an outage: previously every agent
+passed, now every agent is refused unless one of the two release valves applies.
+
+**A score counts only for the DID that was asked for.** The DID is encoded in the
+request, and an answer that names a different DID is refused. So is a DID the
+registry rejects as malformed. `fail_open` does not apply to either.
 
 **Two release valves.**
 
 1. A short cache. A successful lookup is reused for `cache_ttl` seconds
    (default 60) with no network call. If a live lookup then fails, a score up
    to `cache_stale_grace` seconds old (default 300) is still used and the
-   decision is made on it — the reason gains a `_cached_stale` suffix so it is
-   visible in the logs that the answer was not fresh. A registry blip of a few
-   minutes therefore changes nothing for agents that were seen recently.
+   decision is made on it. The log then says "using cached score". A registry
+   blip of a few minutes therefore changes nothing for agents that were seen
+   recently.
 
 2. Per-integration opt-out:
 

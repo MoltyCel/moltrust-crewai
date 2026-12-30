@@ -8,7 +8,7 @@ class MolTrustCrewAIError(Exception):
 class AgentNotRegistered(MolTrustCrewAIError):
     """The DID has no MolTrust registration / reputation record.
 
-    Raised by the client when the registry returns 404 for a DID. The
+    Raised by the client when the registry does not know or refuses a DID. The
     guardrail treats an unregistered agent as failing the trust check
     (there is no verifiable history to trust).
     """
