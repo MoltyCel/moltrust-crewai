@@ -35,7 +35,7 @@ Revoked: no
 Recommendation: OK to work with this agent. The score describes past behavior and is no guarantee. This check does not prove that your counterpart controls this identifier.
 ```
 
-In your crew: `Agent(..., tools=[MolTrustCheckTool()])`. The answer is `Do not work with this agent` when the score is too low, missing or withheld, when the identity was revoked, when the identifier is incomplete or altered, and when the registry cannot be reached. The reason follows in the same line.
+In your crew: `Agent(..., tools=[MolTrustCheckTool()])`. The answer is `Do not work with this agent` when the score is too low, missing or withheld, when the identity was revoked, when the identifier does not have the expected form, and when the registry cannot be reached. The reason follows in the same line.
 
 The guardrail checks every tool call it can match to an identifier, while the tool checks only when the agent decides to call it. To block calls, install the guardrail.
 
@@ -120,10 +120,11 @@ to bound authority, use MolTrust to decide who has earned it.
   agent: fail-closed in `block`, fail-open in `warn`/`log`.
 - If the registry cannot be reached, a score up to `cache_stale_grace` seconds
   old still decides. Without one, `action="block"` **blocks the call** and
-  `raise` raises `TrustCheckFailed`; `warn` and `log` report it and let it
-  through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
+  so does `raise`, with a `TrustCheckFailed` for CrewAI; `warn` and `log` report
+  it and let it through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
   allows calls during an outage.
-  A DID that the registry does not know or refuses stays blocked.
+  A DID that the registry does not know or refuses stays blocked, and so does
+  a revoked one. A revocation can take `cache_ttl` seconds to reach the guardrail.
 - `before_llm_call` is a no-op placeholder (a hook point for injecting trust
   context into prompts); extend it as needed.
 
