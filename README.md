@@ -19,6 +19,26 @@ print("tool allowed:", guard.before_tool_call(call) is not False)
 
 In your crew: `MolTrustGuardrail(min_score=60).install()` before `crew.kickoff()`. Calls with no DID pass (`pass_without_did=False` blocks them). From 0.2.0 on, a call is also blocked when the registry cannot be reached.
 
+## Let an agent check another agent
+
+`MolTrustCheckTool` takes the identifier of an agent and answers with its trust score, whether its identity was revoked, and a recommendation.
+
+```python
+from moltrust_crewai import MolTrustCheckTool
+
+print(MolTrustCheckTool(min_score=60).run(agent_did="did:moltrust:d34ed796a4dc4698"))
+```
+
+```
+Trust score: 85 of 100 (minimum 60)
+Revoked: no
+Recommendation: OK to work with this agent. The score describes past behavior and is no guarantee. This check does not prove that your counterpart controls this identifier.
+```
+
+In your crew: `Agent(..., tools=[MolTrustCheckTool()])`. The answer is `Do not work with this agent` when the score is too low, missing or withheld, when the identity was revoked, when the identifier is incomplete or altered, and when the registry cannot be reached. The reason follows in the same line.
+
+The guardrail checks every tool call it can match to an identifier, while the tool checks only when the agent decides to call it. To block calls, install the guardrail.
+
 ## Usage Tiers
 
 **Tier 1 — No account required**
