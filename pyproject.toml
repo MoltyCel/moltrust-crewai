@@ -35,6 +35,10 @@ Issues = "https://github.com/MoltyCel/moltrust-crewai/issues"
 [tool.hatch.build.targets.wheel]
 packages = ["src/moltrust_crewai"]
 
+# The MIT text ships in the wheel without a License-File entry in the metadata (#5).
+[tool.hatch.build.targets.wheel.force-include]
+"LICENSE" = "moltrust_crewai/LICENSE"
+
 # "crewai tool publish" reads the tools exported under src/.
 [tool.crewai]
 type = "tool"

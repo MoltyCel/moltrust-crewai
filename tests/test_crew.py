@@ -116,3 +116,23 @@ def test_the_guardrail_blocks_what_the_tool_only_reports():
     with _registry():
         _crew(llm, MolTrustCheckTool(), AskAgent()).kickoff()
     assert "the other agent answered" in llm.read(1)
+
+
+@pytest.mark.parametrize("native", [True, False], ids=["function calling", "text"])
+def test_raise_blocks_the_call_in_a_crew(native):
+    """CrewAI swallows every exception of a hook except its own HookAborted."""
+    llm = ScriptedLLM(native, ("ask_agent", {"did": BAD}), "decided")
+    with _registry(), mock.patch.object(AskAgent, "_run", return_value="answered") as ran:
+        with MolTrustGuardrail(min_score=60, action="raise"):
+            _crew(llm, AskAgent()).kickoff()
+    ran.assert_not_called()
+    assert "blocked by hook" in llm.read(1)
+
+
+@pytest.mark.parametrize("score", ["high", [], float("nan")], ids=repr)
+def test_an_unusable_score_stops_the_call_in_a_crew(score):
+    llm = ScriptedLLM(True, ("ask_agent", {"did": BAD}), "decided")
+    with mock.patch.dict(SCORES, {BAD: score}), _registry():
+        with mock.patch.object(AskAgent, "_run", return_value="answered") as ran, MolTrustGuardrail(min_score=60):
+            _crew(llm, AskAgent()).kickoff()
+    ran.assert_not_called()
