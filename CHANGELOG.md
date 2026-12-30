@@ -12,9 +12,10 @@
 
 ### Fixed
 
-- `MolTrustGuardrail(action="raise")` stops the crew before the tool call. CrewAI
-  swallowed `TrustCheckFailed` and ran the call. The exception now derives from
-  CrewAI's `HookAborted`. If your CrewAI version has no `HookAborted`, use
+- `MolTrustGuardrail(action="raise")` blocks the tool call. CrewAI swallowed
+  `TrustCheckFailed` and ran the call. The exception now derives from CrewAI's
+  `HookAborted`: CrewAI skips the call and the crew goes on, as with
+  `action="block"`. If your CrewAI version has no `HookAborted`, use
   `action="block"`.
 - A score that is not a number from 0 to 100 counts as a failed lookup. Before,
   the guardrail let the call through.

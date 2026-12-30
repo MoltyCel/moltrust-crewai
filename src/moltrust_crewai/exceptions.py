@@ -30,8 +30,8 @@ class TrustCheckFailed(MolTrustCrewAIError, HookAborted):
     In the default ``action="block"`` mode the guardrail returns ``False``
     to CrewAI (blocking the tool call) instead of raising.
 
-    Derives from CrewAI's ``HookAborted``: CrewAI swallows every other exception
-    of a hook and runs the tool call anyway.
+    Derives from CrewAI's ``HookAborted``, on which CrewAI skips the tool call and
+    goes on. It swallows every other exception of a hook and runs the call.
     """
 
     def __init__(self, did: str, score: float, min_score: float):
