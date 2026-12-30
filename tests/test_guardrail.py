@@ -177,22 +177,22 @@ def _client():
 
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_returns_score_and_calls_skill_endpoint(mget):
-    mget.return_value = FakeResponse(200, {"trust_score": 75, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": 75, "withheld": False})
     assert _client().get_trust_score(DID) == 75.0
     args, kwargs = mget.call_args
-    assert args[0].endswith(f"/skill/trust-score/{DID}")
+    assert args[0].endswith("/skill/trust-score/did%3Amoltrust%3A0123456789abcdef")
     assert kwargs["headers"]["X-API-Key"] == "test-key"
 
 
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_withheld_returns_none(mget):
-    mget.return_value = FakeResponse(200, {"trust_score": None, "withheld": True})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": None, "withheld": True})
     assert _client().get_trust_score(DID) is None
 
 
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_null_score_returns_none(mget):
-    mget.return_value = FakeResponse(200, {"trust_score": None, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": None, "withheld": False})
     assert _client().get_trust_score(DID) is None
 
 
@@ -221,14 +221,14 @@ def test_client_network_error_raises(mget):
 def test_client_keyless_tier1_sends_no_api_key(mget, monkeypatch):
     # Tier 1: no key required, no X-API-Key header sent, no error raised.
     monkeypatch.delenv("MOLTRUST_API_KEY", raising=False)
-    mget.return_value = FakeResponse(200, {"trust_score": 70, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": 70, "withheld": False})
     assert TrustClient().get_trust_score(DID) == 70.0
     assert "X-API-Key" not in mget.call_args.kwargs["headers"]
 
 
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_tier2_sends_api_key_header(mget):
-    mget.return_value = FakeResponse(200, {"trust_score": 70, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": 70, "withheld": False})
     TrustClient(api_key="mt_test").get_trust_score(DID)
     assert mget.call_args.kwargs["headers"]["X-API-Key"] == "mt_test"
 
@@ -238,7 +238,7 @@ def test_client_tier2_sends_api_key_header(mget):
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_sends_branded_user_agent_keyless(mget, monkeypatch):
     monkeypatch.delenv("MOLTRUST_API_KEY", raising=False)
-    mget.return_value = FakeResponse(200, {"trust_score": 70, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": 70, "withheld": False})
     TrustClient().get_trust_score(DID)
     from moltrust_crewai import __version__
     assert mget.call_args.kwargs["headers"]["User-Agent"] == f"moltrust-crewai/{__version__}"
@@ -246,7 +246,7 @@ def test_client_sends_branded_user_agent_keyless(mget, monkeypatch):
 
 @mock.patch("moltrust_crewai.client.requests.get")
 def test_client_sends_branded_user_agent_with_key(mget):
-    mget.return_value = FakeResponse(200, {"trust_score": 70, "withheld": False})
+    mget.return_value = FakeResponse(200, {"did": DID, "trust_score": 70, "withheld": False})
     TrustClient(api_key="mt_test").get_trust_score(DID)
     from moltrust_crewai import __version__
     h = mget.call_args.kwargs["headers"]
