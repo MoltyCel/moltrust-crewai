@@ -4,9 +4,19 @@ on:
   pull_request:
   push:
     branches: [main]
+  # CrewAI is not pinned. The weekly run notices when a new version changes the tool
+  # contract or what "crewai tool publish" expects.
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  CREWAI_DISABLE_TELEMETRY: "true"
+  CREWAI_TRACING_ENABLED: "false"
+  OTEL_SDK_DISABLED: "true"
 
 jobs:
   wheel:
@@ -22,10 +32,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -q build twine pytest
+      - run: python -m pip install -q build twine pytest uv
       - run: python -m build
       - run: twine check --strict dist/*
       - run: python -m pip install -q dist/*.whl
+      - run: python -m pip list | grep -i -E "crewai|moltrust"
       # The pytest command, unlike "python -m pytest", keeps the checkout off sys.path:
       # the tests import the installed wheel.
-      - run: pytest -q tests
+      - run: pytest -q -rP tests
