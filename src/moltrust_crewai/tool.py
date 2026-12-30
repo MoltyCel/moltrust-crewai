@@ -96,9 +96,6 @@ class MolTrustCheckTool(BaseTool):
 
         try:
             answer = self._client.lookup(agent_did)
-            score = answer.score
-            if score is not None and not 0 <= score <= 100:
-                raise ValueError("score out of range")
         except AgentNotRegistered:
             return _report(
                 "none",
@@ -106,7 +103,7 @@ class MolTrustCheckTool(BaseTool):
                 _NO,
                 "The MolTrust registry does not accept this identifier.",
             )
-        except (MolTrustCrewAIError, TypeError, ValueError):
+        except MolTrustCrewAIError:
             return _report(
                 "not available",
                 "unknown",
@@ -117,6 +114,7 @@ class MolTrustCheckTool(BaseTool):
 
         if answer.revoked:
             return _report("none", "yes", _NO, "The identity of this agent was revoked.")
+        score = answer.score
         if score is None:
             return _report(
                 "none",
