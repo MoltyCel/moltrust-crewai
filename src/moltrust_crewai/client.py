@@ -63,12 +63,13 @@ class TrustClient:
 
         Reads ``GET /skill/trust-score/{did}`` and returns the ``trust_score``
         field. Returns ``None`` when the response has ``withheld == true`` or
-        ``trust_score == null`` (a registered agent with no score yet) — the
-        caller decides fail-open vs fail-closed.
+        ``trust_score == null`` (a registered agent with no score yet), and when
+        the DID was revoked — the caller decides fail-open vs fail-closed.
 
         Raises the same errors as :meth:`lookup`.
         """
-        return self.lookup(did).score
+        answer = self.lookup(did)
+        return None if answer.revoked else answer.score
 
     def lookup(self, did: str) -> TrustAnswer:
         """Return the agent's trust score and whether its DID was revoked.
@@ -76,7 +77,8 @@ class TrustClient:
         Raises:
             AgentNotRegistered: the registry does not know the DID or refuses it
                 (404, 400 and other 4xx), or answers for a different DID.
-            MolTrustCrewAIError: on any other HTTP / transport error.
+            MolTrustCrewAIError: on any other HTTP / transport error, or if the
+                score is not a number from 0 to 100.
         """
         url = f"{self._base_url}/skill/trust-score/{quote(did, safe='')}"
         headers = {"User-Agent": f"moltrust-crewai/{__version__}"}
@@ -105,4 +107,8 @@ class TrustClient:
         revoked = bool(data.get("revoked")) or data.get("grade") == "REVOKED"
         if data.get("withheld") or data.get("trust_score") is None:
             return TrustAnswer(None, revoked)  # registered, but no score available yet
-        return TrustAnswer(float(data["trust_score"]), revoked)
+        score = data["trust_score"]
+        # NaN fails the comparison, so it is refused as well.
+        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
+            raise MolTrustCrewAIError(f"MolTrust returned no usable score for {did}")
+        return TrustAnswer(float(score), revoked)

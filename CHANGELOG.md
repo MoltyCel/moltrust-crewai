@@ -6,13 +6,25 @@
 
 - `MolTrustCheckTool`, a CrewAI tool with which an agent checks another agent. It
   takes the full DID and answers with the trust score, the revocation and a
-  recommendation. A missing or withheld score, an outage and an incomplete or
-  altered DID never lead to a positive recommendation.
+  recommendation. A missing or withheld score, an outage, a DID that does not
+  have the expected form and an answer for another DID never lead to a positive
+  recommendation.
+
+### Fixed
+
+- `MolTrustGuardrail(action="raise")` stops the crew before the tool call. CrewAI
+  swallowed `TrustCheckFailed` and ran the call. The exception now derives from
+  CrewAI's `HookAborted`. If your CrewAI version has no `HookAborted`, use
+  `action="block"`.
+- A score that is not a number from 0 to 100 counts as a failed lookup. Before,
+  the guardrail let the call through.
+- The guardrail treats a revoked agent as one without a score, also with
+  `min_score=0`.
 
 ### Changed
 
-- The source moved to `src/moltrust_crewai`. Imports stay the same, and so does
-  `MolTrustGuardrail`. `import moltrust_crewai` now imports CrewAI as well.
+- The source moved to `src/moltrust_crewai`. Imports stay the same.
+  `import moltrust_crewai` now imports CrewAI as well.
 
 ## 0.2.0
 
