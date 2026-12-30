@@ -97,3 +97,33 @@ def test_warn_and_log_never_block(action, monkeypatch):
     monkeypatch.delenv("MOLTRUST_FAIL_OPEN", raising=False)
     with _answer(503):
         assert _runs(action=action)
+
+
+# -- a score that is no usable number ---------------------------------------
+
+UNUSABLE = [float("nan"), float("inf"), float("-inf"), -1, 100.5, 500, True, False, "NaN", "85", "high", [], {"value": 90}]
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_an_unusable_score_is_an_error(score):
+    with _answer(payload={"did": DID, "trust_score": score}):
+        with pytest.raises(MolTrustCrewAIError):
+            TrustClient().get_trust_score(DID)
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_guardrail_blocks_on_an_unusable_score(score, monkeypatch):
+    monkeypatch.delenv("MOLTRUST_FAIL_OPEN", raising=False)
+    with _answer(payload={"did": DID, "trust_score": score}):
+        assert not _runs(min_score=0)
+
+
+@pytest.mark.parametrize("score", [0, 60, 85.0, 100])
+def test_guardrail_allows_every_score_on_the_scale(score):
+    with _answer(payload={"did": DID, "trust_score": score}):
+        assert _runs(min_score=0)
+
+
+def test_guardrail_blocks_a_revoked_agent_at_any_minimum():
+    with _answer(payload={"did": DID, "trust_score": 90, "grade": "REVOKED"}):
+        assert not _runs(min_score=0)
