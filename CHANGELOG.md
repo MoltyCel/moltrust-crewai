@@ -15,12 +15,16 @@
 - `MolTrustGuardrail(action="raise")` blocks the tool call. CrewAI swallowed
   `TrustCheckFailed` and ran the call. The exception now derives from CrewAI's
   `HookAborted`: CrewAI skips the call and the crew goes on, as with
-  `action="block"`. If your CrewAI version has no `HookAborted`, use
-  `action="block"`.
+  `action="block"`. If your CrewAI version has no `HookAborted`, the guardrail
+  refuses `action="raise"` when you create it. Use `action="block"` there.
 - A score that is not a number from 0 to 100 counts as a failed lookup. Before,
   the guardrail let the call through.
 - The guardrail treats a revoked agent as one without a score, also with
   `min_score=0`.
+- Once the registry has refused a DID, an older score no longer decides in a
+  later outage. The refusal is kept for `cache_ttl` seconds, like a score.
+- `MolTrustGuardrail` raises a `ValueError` if `min_score` is not a number from 0
+  to 100.
 
 ### Changed
 

@@ -52,7 +52,8 @@ class MolTrustCheckTool(BaseTool):
     """Report an agent's trust score, its revocation and a recommendation in words.
 
     ``min_score`` is the lowest score (0-100) that gets a positive recommendation.
-    Whatever goes wrong, the answer says so and the recommendation is negative.
+    If the registry gives no usable answer, the tool says so and the recommendation
+    is negative.
     """
 
     name: str = "Check agent trust"

@@ -3,8 +3,8 @@
 The guardrail depends only on ``get_trust_score(did) -> Optional[float]``, the
 check tool on ``lookup(did) -> TrustAnswer``. Both use the same request, which
 reads the agent's **0-100 behavioral trust score** from
-``GET /skill/trust-score/{did}``. Scores are recomputable — the on-chain
-solvency component is independently verifiable at ``/credits/solvency/{did}``.
+``GET /skill/trust-score/{did}``. The on-chain solvency component can be
+checked independently with ``/credits/solvency/{did}``.
 
 No SDK wrapper: a direct ``requests`` call. **Tier 1 (keyless)** works with no
 API key (rate-limited); **Tier 2** sends an ``X-API-Key`` header when an
@@ -29,11 +29,16 @@ DEFAULT_BASE_URL = "https://api.moltrust.ch"
 _NOT_ABOUT_THE_DID = {401, 403, 407, 408, 425, 429}
 
 
+def on_scale(value: object) -> bool:
+    """True for a number from 0 to 100. NaN fails the comparison."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 100
+
+
 @dataclass(frozen=True)
 class TrustAnswer:
     """What the registry says about one DID."""
 
-    score: Optional[float]  # 0-100, None if withheld or not computed yet
+    score: Optional[float]  # 0-100, None if withheld, not computed yet or revoked
     revoked: bool
 
 
@@ -68,8 +73,7 @@ class TrustClient:
 
         Raises the same errors as :meth:`lookup`.
         """
-        answer = self.lookup(did)
-        return None if answer.revoked else answer.score
+        return self.lookup(did).score
 
     def lookup(self, did: str) -> TrustAnswer:
         """Return the agent's trust score and whether its DID was revoked.
@@ -105,10 +109,11 @@ class TrustClient:
             raise AgentNotRegistered(did)  # a score counts only for the DID it names
 
         revoked = bool(data.get("revoked")) or data.get("grade") == "REVOKED"
+        if revoked:
+            return TrustAnswer(None, True)  # counts even if the score is unusable
         if data.get("withheld") or data.get("trust_score") is None:
-            return TrustAnswer(None, revoked)  # registered, but no score available yet
+            return TrustAnswer(None, False)  # registered, but no score available yet
         score = data["trust_score"]
-        # NaN fails the comparison, so it is refused as well.
-        if isinstance(score, bool) or not isinstance(score, (int, float)) or not 0 <= score <= 100:
+        if not on_scale(score):
             raise MolTrustCrewAIError(f"MolTrust returned no usable score for {did}")
-        return TrustAnswer(float(score), revoked)
+        return TrustAnswer(float(score), False)

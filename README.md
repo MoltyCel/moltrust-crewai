@@ -92,8 +92,7 @@ trust score from `GET /skill/trust-score/{did}`. `min_score` is on the
 reputation/rating scale. The CrewAI hook contract is simple: the hook returns
 `False` to block the tool call, or `None`/`True` to allow it.
 
-Trust scores are **recomputable** — you never have to take MolTrust's word for a
-number. Verify the on-chain solvency component of any agent independently:
+You can check the on-chain solvency component of a trust score yourself:
 
 ```
 https://api.moltrust.ch/credits/solvency/{did}
@@ -124,7 +123,9 @@ to bound authority, use MolTrust to decide who has earned it.
   it and let it through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
   allows calls during an outage.
   A DID that the registry does not know or refuses stays blocked, and so does
-  a revoked one. A revocation can take `cache_ttl` seconds to reach the guardrail.
+  a revoked one. While the registry answers, a revocation reaches the
+  guardrail within `cache_ttl` seconds. During an outage it can take up to
+  `cache_stale_grace` seconds, and with `fail_open=True` as long as the outage lasts.
 - `before_llm_call` is a no-op placeholder (a hook point for injecting trust
   context into prompts); extend it as needed.
 
