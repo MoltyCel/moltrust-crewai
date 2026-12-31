@@ -87,7 +87,9 @@ MolTrustGuardrail(
 
 Before every tool call, `MolTrustGuardrail` resolves the calling agent's
 MolTrust DID (via `agent_did_map` or a `did` in the tool input) and reads its
-trust score from `GET /skill/trust-score/{did}`. `min_score` is on the
+trust score from `GET /skill/trust-score/{did}`. If the calling agent is in
+`agent_did_map`, its own DID decides, and a `did` in the tool input is not
+checked. `min_score` is on the
 **MolTrust trust score scale (0–100, behavioral trust)** — **not** the 0–5
 reputation/rating scale. The CrewAI hook contract is simple: the hook returns
 `False` to block the tool call, or `None`/`True` to allow it.
@@ -116,14 +118,17 @@ to bound authority, use MolTrust to decide who has earned it.
   reputation/rating average.
 - A **withheld** score (registered agent with too few endorsements → API
   returns `trust_score: null, withheld: true`) is treated like an unregistered
-  agent: fail-closed in `block`, fail-open in `warn`/`log`.
+  agent: fail-closed in `block` and `raise`, also with `fail_open=True`, and
+  fail-open in `warn`/`log`.
 - If the registry cannot be reached, a score up to `cache_stale_grace` seconds
   old still decides. Without one, `action="block"` **blocks the call** and
   so does `raise`, with a `TrustCheckFailed` for CrewAI; `warn` and `log` report
   it and let it through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
   allows calls during an outage.
-  A DID that the registry does not know or refuses stays blocked, and so does
-  a revoked one. While the registry answers, a revocation reaches the
+- With `block` and `raise`, the call is also blocked when the registry does not
+  know the DID, refuses it or reports it as revoked. `warn` and `log` never block,
+  not even for a revoked agent. If an outage follows, the guardrail remembers the
+  refusal for `cache_stale_grace` seconds. While the registry answers, a revocation reaches the
   guardrail within `cache_ttl` seconds. During an outage it can take up to
   `cache_stale_grace` seconds, and with `fail_open=True` as long as the outage lasts.
 - `before_llm_call` is a no-op placeholder (a hook point for injecting trust
