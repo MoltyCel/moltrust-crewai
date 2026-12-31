@@ -132,3 +132,47 @@ def test_guardrail_allows_every_score_on_the_scale(score):
 def test_guardrail_blocks_a_revoked_agent_at_any_minimum():
     with _answer(payload={"did": DID, "trust_score": 90, "grade": "REVOKED"}):
         assert not _runs(min_score=0)
+
+
+# -- a revocation or refusal is not lost ------------------------------------
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_a_revocation_counts_whatever_the_score_says(score):
+    with _answer(payload={"did": DID, "trust_score": score, "grade": "REVOKED"}):
+        assert not _runs(fail_open=True)
+        answer = TrustClient().lookup(DID)
+    assert answer.revoked and answer.score is None
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [(200, {"did": DID, "trust_score": "invalid", "grade": "REVOKED"}), (404, None)],
+    ids=["revoked", "unknown"],
+)
+def test_an_old_score_does_not_outlive_a_refusal(refusal):
+    guard = moltrust_crewai.MolTrustGuardrail(cache_ttl=0, cache_stale_grace=300)
+    with _answer(payload={"did": DID, "trust_score": 90}):
+        assert guard.before_tool_call(_Context()) is None
+    with _answer(503):  # an outage alone: the old score still decides
+        assert guard.before_tool_call(_Context()) is None
+    with _answer(*refusal):
+        assert guard.before_tool_call(_Context()) is False
+    with _answer(503):
+        assert guard.before_tool_call(_Context()) is False
+
+
+# -- settings with which the guardrail could not block ----------------------
+
+
+@pytest.mark.parametrize("minimum", [*UNUSABLE, None], ids=repr)
+def test_guardrail_refuses_an_unusable_minimum(minimum):
+    with pytest.raises(ValueError):
+        moltrust_crewai.MolTrustGuardrail(min_score=minimum)
+
+
+def test_guardrail_refuses_raise_if_crewai_would_swallow_it(monkeypatch):
+    monkeypatch.setattr("moltrust_crewai.guardrail.HookAborted", Exception, raising=False)
+    with pytest.raises(MolTrustCrewAIError, match="block"):
+        moltrust_crewai.MolTrustGuardrail(action="raise")
+    moltrust_crewai.MolTrustGuardrail(action="block")
