@@ -25,8 +25,8 @@ import os
 from typing import Any, Callable, Dict, Optional
 
 from ._trust_cache import TrustScoreCache
-from .client import TrustClient
-from .exceptions import AgentNotRegistered, MolTrustCrewAIError, TrustCheckFailed
+from .client import TrustClient, on_scale
+from .exceptions import AgentNotRegistered, HookAborted, MolTrustCrewAIError, TrustCheckFailed
 
 logger = logging.getLogger("moltrust_crewai")
 
@@ -94,6 +94,13 @@ class MolTrustGuardrail:
     ):
         if action not in _VALID_ACTIONS:
             raise ValueError(f"action must be one of {_VALID_ACTIONS}, got {action!r}")
+        if not on_scale(min_score):
+            raise ValueError(f"min_score must be a number from 0 to 100, got {min_score!r}")
+        if action == "raise" and HookAborted is Exception:
+            raise MolTrustCrewAIError(
+                "This CrewAI version ignores exceptions of a hook and would run the call. "
+                "Use action='block'."
+            )
         self.min_score = min_score
         self.action = action
         self.agent_did_map = dict(agent_did_map or {})
@@ -152,6 +159,7 @@ class MolTrustGuardrail:
             score = self._get_client().get_trust_score(did)
         except AgentNotRegistered:
             logger.warning("MolTrust: agent %s is not registered", did)
+            self._cache.put(did, None)  # an older score must not decide in an outage
             return self._deny(did, None, context)
         except MolTrustCrewAIError as exc:
             hit, cached = self._cache.get_stale(did)

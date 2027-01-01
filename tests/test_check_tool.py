@@ -89,6 +89,9 @@ def test_a_missing_or_withheld_score_is_named(payload):
         {"payload": _score(float("inf"))},
         {"payload": _score(101)},
         {"payload": _score(-1)},
+        {"payload": _score(True)},
+        {"payload": _score(False)},
+        {"payload": _score("85")},
     ],
 )
 def test_no_usable_answer_is_never_a_yes(answer, monkeypatch):

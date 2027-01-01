@@ -52,7 +52,8 @@ class MolTrustCheckTool(BaseTool):
     """Report an agent's trust score, its revocation and a recommendation in words.
 
     ``min_score`` is the lowest score (0-100) that gets a positive recommendation.
-    Whatever goes wrong, the answer says so and the recommendation is negative.
+    If the registry gives no usable answer, the tool says so and the recommendation
+    is negative.
     """
 
     name: str = "Check agent trust"
@@ -96,9 +97,6 @@ class MolTrustCheckTool(BaseTool):
 
         try:
             answer = self._client.lookup(agent_did)
-            score = answer.score
-            if score is not None and not 0 <= score <= 100:
-                raise ValueError("score out of range")
         except AgentNotRegistered:
             return _report(
                 "none",
@@ -106,7 +104,7 @@ class MolTrustCheckTool(BaseTool):
                 _NO,
                 "The MolTrust registry does not accept this identifier.",
             )
-        except (MolTrustCrewAIError, TypeError, ValueError):
+        except MolTrustCrewAIError:
             return _report(
                 "not available",
                 "unknown",
@@ -117,6 +115,7 @@ class MolTrustCheckTool(BaseTool):
 
         if answer.revoked:
             return _report("none", "yes", _NO, "The identity of this agent was revoked.")
+        score = answer.score
         if score is None:
             return _report(
                 "none",

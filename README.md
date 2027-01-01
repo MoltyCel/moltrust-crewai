@@ -19,6 +19,26 @@ print("tool allowed:", guard.before_tool_call(call) is not False)
 
 In your crew: `MolTrustGuardrail(min_score=60).install()` before `crew.kickoff()`. Calls with no DID pass (`pass_without_did=False` blocks them). From 0.2.0 on, a call is also blocked when the registry cannot be reached.
 
+## Let an agent check another agent
+
+`MolTrustCheckTool` takes the identifier of an agent and answers with its trust score, whether its identity was revoked, and a recommendation.
+
+```python
+from moltrust_crewai import MolTrustCheckTool
+
+print(MolTrustCheckTool(min_score=60).run(agent_did="did:moltrust:d34ed796a4dc4698"))
+```
+
+```
+Trust score: 85 of 100 (minimum 60)
+Revoked: no
+Recommendation: OK to work with this agent. The score describes past behavior and is no guarantee. This check does not prove that your counterpart controls this identifier.
+```
+
+In your crew: `Agent(..., tools=[MolTrustCheckTool()])`. The answer is `Do not work with this agent` when the score is too low, missing or withheld, when the identity was revoked, when the identifier does not have the expected form, and when the registry cannot be reached. The reason follows in the same line.
+
+The guardrail checks every tool call it can match to an identifier, while the tool checks only when the agent decides to call it. To block calls, install the guardrail.
+
 ## Usage Tiers
 
 **Tier 1 — No account required**
@@ -67,13 +87,14 @@ MolTrustGuardrail(
 
 Before every tool call, `MolTrustGuardrail` resolves the calling agent's
 MolTrust DID (via `agent_did_map` or a `did` in the tool input) and reads its
-trust score from `GET /skill/trust-score/{did}`. `min_score` is on the
+trust score from `GET /skill/trust-score/{did}`. If the calling agent is in
+`agent_did_map`, its own DID decides, and a `did` in the tool input is not
+checked. `min_score` is on the
 **MolTrust trust score scale (0–100, behavioral trust)** — **not** the 0–5
 reputation/rating scale. The CrewAI hook contract is simple: the hook returns
 `False` to block the tool call, or `None`/`True` to allow it.
 
-Trust scores are **recomputable** — you never have to take MolTrust's word for a
-number. Verify the on-chain solvency component of any agent independently:
+You can check the on-chain solvency component of a trust score yourself:
 
 ```
 https://api.moltrust.ch/credits/solvency/{did}
@@ -97,13 +118,19 @@ to bound authority, use MolTrust to decide who has earned it.
   reputation/rating average.
 - A **withheld** score (registered agent with too few endorsements → API
   returns `trust_score: null, withheld: true`) is treated like an unregistered
-  agent: fail-closed in `block`, fail-open in `warn`/`log`.
+  agent: fail-closed in `block` and `raise`, also with `fail_open=True`, and
+  fail-open in `warn`/`log`.
 - If the registry cannot be reached, a score up to `cache_stale_grace` seconds
   old still decides. Without one, `action="block"` **blocks the call** and
-  `raise` raises `TrustCheckFailed`; `warn` and `log` report it and let it
-  through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
+  so does `raise`, with a `TrustCheckFailed` for CrewAI; `warn` and `log` report
+  it and let it through. `fail_open=True`, or `MOLTRUST_FAIL_OPEN=1` in the environment,
   allows calls during an outage.
-  A DID that the registry does not know or refuses stays blocked.
+- With `block` and `raise`, the call is also blocked when the registry does not
+  know the DID, refuses it or reports it as revoked. `warn` and `log` never block,
+  not even for a revoked agent. If an outage follows, the guardrail remembers the
+  refusal for `cache_stale_grace` seconds. While the registry answers, a revocation reaches the
+  guardrail within `cache_ttl` seconds. During an outage it can take up to
+  `cache_stale_grace` seconds, and with `fail_open=True` as long as the outage lasts.
 - `before_llm_call` is a no-op placeholder (a hook point for injecting trust
   context into prompts); extend it as needed.
 

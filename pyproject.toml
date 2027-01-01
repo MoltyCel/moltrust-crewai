@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "moltrust-crewai"
 version = "0.3.0"
-description = "CrewAI guardrail that blocks tool calls involving AI agents with a low or missing trust score"
+description = "CrewAI tool and guardrail to check the trust score of AI agents before your crew works with them"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 license-files = []
 authors = [{ name = "Lars Kersten Kroehl", email = "kersten.kroehl@cryptokri.ch" }]
-keywords = ["crewai", "guardrail", "middleware", "ai-agents", "agent", "agent-verification", "agent-identity", "agent-trust", "trust-score", "did", "trust", "moltrust"]
+keywords = ["crewai", "crewai-tools", "guardrail", "middleware", "ai-agents", "agent", "agent-verification", "agent-identity", "agent-trust", "trust-score", "did", "trust", "moltrust"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Intended Audience :: Developers",
@@ -34,6 +34,10 @@ Issues = "https://github.com/MoltyCel/moltrust-crewai/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/moltrust_crewai"]
+
+# The MIT text ships in the wheel without a License-File entry in the metadata (#5).
+[tool.hatch.build.targets.wheel.force-include]
+"LICENSE" = "moltrust_crewai/LICENSE"
 
 # "crewai tool publish" reads the tools exported under src/.
 [tool.crewai]

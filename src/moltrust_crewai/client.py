@@ -3,8 +3,8 @@
 The guardrail depends only on ``get_trust_score(did) -> Optional[float]``, the
 check tool on ``lookup(did) -> TrustAnswer``. Both use the same request, which
 reads the agent's **0-100 behavioral trust score** from
-``GET /skill/trust-score/{did}``. Scores are recomputable — the on-chain
-solvency component is independently verifiable at ``/credits/solvency/{did}``.
+``GET /skill/trust-score/{did}``. The on-chain solvency component can be
+checked independently with ``/credits/solvency/{did}``.
 
 No SDK wrapper: a direct ``requests`` call. **Tier 1 (keyless)** works with no
 API key (rate-limited); **Tier 2** sends an ``X-API-Key`` header when an
@@ -29,11 +29,16 @@ DEFAULT_BASE_URL = "https://api.moltrust.ch"
 _NOT_ABOUT_THE_DID = {401, 403, 407, 408, 425, 429}
 
 
+def on_scale(value: object) -> bool:
+    """True for a number from 0 to 100. NaN fails the comparison."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 100
+
+
 @dataclass(frozen=True)
 class TrustAnswer:
     """What the registry says about one DID."""
 
-    score: Optional[float]  # 0-100, None if withheld or not computed yet
+    score: Optional[float]  # 0-100, None if withheld, not computed yet or revoked
     revoked: bool
 
 
@@ -63,8 +68,8 @@ class TrustClient:
 
         Reads ``GET /skill/trust-score/{did}`` and returns the ``trust_score``
         field. Returns ``None`` when the response has ``withheld == true`` or
-        ``trust_score == null`` (a registered agent with no score yet) — the
-        caller decides fail-open vs fail-closed.
+        ``trust_score == null`` (a registered agent with no score yet), and when
+        the DID was revoked — the caller decides fail-open vs fail-closed.
 
         Raises the same errors as :meth:`lookup`.
         """
@@ -76,7 +81,8 @@ class TrustClient:
         Raises:
             AgentNotRegistered: the registry does not know the DID or refuses it
                 (404, 400 and other 4xx), or answers for a different DID.
-            MolTrustCrewAIError: on any other HTTP / transport error.
+            MolTrustCrewAIError: on any other HTTP / transport error, or if the
+                score is not a number from 0 to 100.
         """
         url = f"{self._base_url}/skill/trust-score/{quote(did, safe='')}"
         headers = {"User-Agent": f"moltrust-crewai/{__version__}"}
@@ -103,6 +109,11 @@ class TrustClient:
             raise AgentNotRegistered(did)  # a score counts only for the DID it names
 
         revoked = bool(data.get("revoked")) or data.get("grade") == "REVOKED"
+        if revoked:
+            return TrustAnswer(None, True)  # counts even if the score is unusable
         if data.get("withheld") or data.get("trust_score") is None:
-            return TrustAnswer(None, revoked)  # registered, but no score available yet
-        return TrustAnswer(float(data["trust_score"]), revoked)
+            return TrustAnswer(None, False)  # registered, but no score available yet
+        score = data["trust_score"]
+        if not on_scale(score):
+            raise MolTrustCrewAIError(f"MolTrust returned no usable score for {did}")
+        return TrustAnswer(float(score), False)

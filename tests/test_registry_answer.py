@@ -33,6 +33,11 @@ def test_version_is_the_same_everywhere():
     assert moltrust_crewai.__version__ == declared == importlib.metadata.version("moltrust-crewai")
 
 
+def test_the_wheel_carries_the_license():
+    text = (pathlib.Path(__file__).parent.parent / "LICENSE").read_text()
+    assert (pathlib.Path(moltrust_crewai.__file__).parent / "LICENSE").read_text() == text
+
+
 def test_a_score_for_another_did_is_not_used():
     with _answer(payload={"did": OTHER, "trust_score": 90, "withheld": False}):
         with pytest.raises(AgentNotRegistered):
@@ -97,3 +102,77 @@ def test_warn_and_log_never_block(action, monkeypatch):
     monkeypatch.delenv("MOLTRUST_FAIL_OPEN", raising=False)
     with _answer(503):
         assert _runs(action=action)
+
+
+# -- a score that is no usable number ---------------------------------------
+
+UNUSABLE = [float("nan"), float("inf"), float("-inf"), -1, 100.5, 500, True, False, "NaN", "85", "high", [], {"value": 90}]
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_an_unusable_score_is_an_error(score):
+    with _answer(payload={"did": DID, "trust_score": score}):
+        with pytest.raises(MolTrustCrewAIError):
+            TrustClient().get_trust_score(DID)
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_guardrail_blocks_on_an_unusable_score(score, monkeypatch):
+    monkeypatch.delenv("MOLTRUST_FAIL_OPEN", raising=False)
+    with _answer(payload={"did": DID, "trust_score": score}):
+        assert not _runs(min_score=0)
+
+
+@pytest.mark.parametrize("score", [0, 60, 85.0, 100])
+def test_guardrail_allows_every_score_on_the_scale(score):
+    with _answer(payload={"did": DID, "trust_score": score}):
+        assert _runs(min_score=0)
+
+
+def test_guardrail_blocks_a_revoked_agent_at_any_minimum():
+    with _answer(payload={"did": DID, "trust_score": 90, "grade": "REVOKED"}):
+        assert not _runs(min_score=0)
+
+
+# -- a revocation or refusal is not lost ------------------------------------
+
+
+@pytest.mark.parametrize("score", UNUSABLE, ids=repr)
+def test_a_revocation_counts_whatever_the_score_says(score):
+    with _answer(payload={"did": DID, "trust_score": score, "grade": "REVOKED"}):
+        assert not _runs(fail_open=True)
+        answer = TrustClient().lookup(DID)
+    assert answer.revoked and answer.score is None
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [(200, {"did": DID, "trust_score": "invalid", "grade": "REVOKED"}), (404, None)],
+    ids=["revoked", "unknown"],
+)
+def test_an_old_score_does_not_outlive_a_refusal(refusal):
+    guard = moltrust_crewai.MolTrustGuardrail(cache_ttl=0, cache_stale_grace=300)
+    with _answer(payload={"did": DID, "trust_score": 90}):
+        assert guard.before_tool_call(_Context()) is None
+    with _answer(503):  # an outage alone: the old score still decides
+        assert guard.before_tool_call(_Context()) is None
+    with _answer(*refusal):
+        assert guard.before_tool_call(_Context()) is False
+    with _answer(503):
+        assert guard.before_tool_call(_Context()) is False
+
+
+# -- settings with which the guardrail could not block ----------------------
+
+
+@pytest.mark.parametrize("minimum", [*UNUSABLE, None], ids=repr)
+def test_guardrail_refuses_an_unusable_minimum(minimum):
+    with pytest.raises(ValueError):
+        moltrust_crewai.MolTrustGuardrail(min_score=minimum)
+
+
+def test_guardrail_refuses_raise_if_crewai_would_swallow_it(monkeypatch):
+    monkeypatch.setattr("moltrust_crewai.guardrail.HookAborted", Exception, raising=False)
+    with pytest.raises(MolTrustCrewAIError, match="block"):
+        moltrust_crewai.MolTrustGuardrail(action="raise")
+    moltrust_crewai.MolTrustGuardrail(action="block")
